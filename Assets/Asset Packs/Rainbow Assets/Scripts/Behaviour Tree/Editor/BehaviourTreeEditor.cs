@@ -4,37 +4,20 @@ using UnityEngine.UIElements;
 
 namespace RainbowAssets.BehaviourTree.Editor
 {
-    /// <summary>
-    /// The main editor window for visualizing and editing behavior trees.
-    /// </summary>
     public class BehaviourTreeEditor : EditorWindow
     {
-        /// <summary>
-        /// Base path for editor resources.
-        /// </summary>
         public const string path = "Assets/Asset Packs/Rainbow Assets/Scripts/Behaviour Tree/Editor/";
-
-        /// <summary>
-        /// The view component that renders and handles the behavior tree graph.
-        /// </summary>
         BehaviourTreeView behaviourTreeView;
 
-        /// <summary>
-        /// Opens the Behavior Tree editor window from the Unity menu.
-        /// </summary>
         [MenuItem("Tools/Behaviour Graph")]
         public static void ShowWindow()
         {
             GetWindow(typeof(BehaviourTreeEditor), false, "Behaviour Graph");
         }
-
-        /// <summary>
-        /// Callback for when a Behavior Tree asset is opened in Unity.
-        /// </summary>
         [OnOpenAsset]
         public static bool OnBehaviourTreeOpened(int instanceID, int line)
         {
-            BehaviourTree behaviourTree = EditorUtility.InstanceIDToObject(instanceID) as BehaviourTree;
+            BehaviourTree behaviourTree = EditorUtility.EntityIdToObject((UnityEngine.EntityId)instanceID) as BehaviourTree;
 
             if (behaviourTree != null)
             {
@@ -45,9 +28,6 @@ namespace RainbowAssets.BehaviourTree.Editor
             return false;
         }
 
-        /// <summary>
-        /// Initializes the editor GUI by loading and setting up the visual elements.
-        /// </summary>
         void CreateGUI()
         {
             VisualElement root = rootVisualElement;
@@ -58,14 +38,10 @@ namespace RainbowAssets.BehaviourTree.Editor
             behaviourTreeView = root.Q<BehaviourTreeView>();
         }
 
-        /// <summary>
-        /// Handles selection changes to automatically display selected behavior trees.
-        /// </summary>
         void OnSelectionChange()
         {
             BehaviourTree behaviourTree = Selection.activeObject as BehaviourTree;
 
-            // Check if a GameObject with BehaviorTreeController is selected
             if (Selection.activeGameObject)
             {
                 if (Selection.activeGameObject.TryGetComponent<BehaviourTreeController>(out var controller))
@@ -76,12 +52,18 @@ namespace RainbowAssets.BehaviourTree.Editor
 
             if (behaviourTree != null)
             {
-                behaviourTreeView.Refresh(behaviourTree);
+                if (Selection.activeGameObject &&
+                    Selection.activeGameObject.TryGetComponent<BehaviourTreeController>(out var controller))
+                {
+                    behaviourTreeView.Refresh(behaviourTree, controller);
+                }
+                else
+                {
+                    behaviourTreeView.Refresh(behaviourTree);
+                }
             }
         }
 
-        // LIFECYCLE
-        
         void OnEnable()
         {
             EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
@@ -92,9 +74,6 @@ namespace RainbowAssets.BehaviourTree.Editor
             EditorApplication.playModeStateChanged -= OnPlayModeStateChanged;
         }
 
-        /// <summary>
-        /// Handles play mode changes to refresh the tree view appropriately.
-        /// </summary>
         void OnPlayModeStateChanged(PlayModeStateChange change)
         {
             if (behaviourTreeView != null)
@@ -111,9 +90,6 @@ namespace RainbowAssets.BehaviourTree.Editor
             }
         }
 
-        /// <summary>
-        /// Regularly updates node status visualization during play mode.
-        /// </summary>
         void OnInspectorUpdate()
         {
             behaviourTreeView?.DrawStatus();

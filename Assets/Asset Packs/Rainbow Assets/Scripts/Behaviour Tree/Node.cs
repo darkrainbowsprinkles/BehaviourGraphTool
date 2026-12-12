@@ -1,125 +1,77 @@
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
 namespace RainbowAssets.BehaviourTree
 {
-    /// <summary>
-    /// Represents an abstract base class for nodes in the behaviour tree.
-    /// </summary>
     public abstract class Node : ScriptableObject
     {
-        /// <summary>
-        /// The execution priority of the node.
-        /// </summary>
         [SerializeField] int priority;
-
-        /// <summary>
-        /// The description of the node.
-        /// </summary>
         [SerializeField] string description;
-
-        /// <summary>
-        /// Unique identifier for this node.
-        /// </summary>
         [HideInInspector, SerializeField] string uniqueID;
-
-        /// <summary>
-        /// The position of the node in the editor.
-        /// </summary>
         [HideInInspector, SerializeField] Vector2 position;
-
-        /// <summary>
-        /// Current execution status of the node.
-        /// </summary>
-        Status status = Status.Running;
-
-        /// <summary>
-        /// Indicates whether the node has started.
-        /// </summary>
-        bool started = false;
-
-        /// <summary>
-        /// Reference to the BehaviourTreeController that manages this node.
-        /// </summary>
+        [System.NonSerialized] Dictionary<BehaviourTreeController, RuntimeState> runtimeStates = new();
         protected BehaviourTreeController controller;
 
-        /// <summary>
-        /// Creates a new instance of this node.
-        /// </summary>
-        /// <returns>A cloned instance of this node.</returns>
-        public virtual Node Clone()
+        protected class RuntimeState
         {
-            return Instantiate(this);
+            public Status status = Status.Running;
+            public bool started;
+            public int currentChildIndex;
+            public List<Node> childOrder;
         }
 
-        /// <summary>
-        /// Binds the node to a BehaviourTreeController.
-        /// </summary>
-        /// <param name="controller">The BehaviourTreeController to bind to.</param>
-        public void Bind(BehaviourTreeController controller)
+        public virtual void Bind(BehaviourTreeController controller)
         {
-            this.controller = controller;
+            if (runtimeStates == null)
+            {
+                runtimeStates = new();
+            }
+
+            if (!runtimeStates.ContainsKey(controller))
+            {
+                runtimeStates.Add(controller, new RuntimeState());
+            }
         }
 
-        /// <summary>
-        /// Gets the unique ID of the node.
-        /// </summary>
-        /// <returns>The unique ID of the node.</returns>
         public string GetUniqueID()
         {
             return uniqueID;
         }
 
-        /// <summary>
-        /// Sets the unique ID of the node.
-        /// </summary>
-        /// <param name="uniqueID">The unique ID to assign.</param>
         public void SetUniqueID(string uniqueID)
         {
             this.uniqueID = uniqueID;
         }
 
-        /// <summary>
-        /// Gets the description of the node.
-        /// </summary>
-        /// <returns>The node's description.</returns>
         public string GetDescription()
         {
             return description;
         }
 
-        /// <summary>
-        /// Gets the position of the node in the editor.
-        /// </summary>
-        /// <returns>The position of the node.</returns>
         public Vector2 GetPosition()
         {
             return position;
         }
 
-        /// <summary>
-        /// Gets the current status of the node.
-        /// </summary>
-        /// <returns>The current node status.</returns>
-        public Status GetStatus()
+        public Status GetStatus(BehaviourTreeController controller)
         {
-            return status;
+            return GetRuntimeState(controller).status;
         }
 
-        /// <summary>
-        /// Gets the priority of the node.
-        /// </summary>
-        /// <returns>The execution priority.</returns>
+        public bool IsRunning(BehaviourTreeController controller)
+        {
+            RuntimeState runtimeState = GetRuntimeState(controller);
+            return runtimeState.started && runtimeState.status == Status.Running;
+        }
+
         public int GetPriority()
         {
             return priority;
         }
 
     #if UNITY_EDITOR
-        /// <summary>
-        /// Sets the position of the node in the editor.
-        /// </summary>
-        /// <param name="position">The new position to assign.</param>
+
         public void SetPosition(Vector2 position)
         {
             Undo.RecordObject(this, "Node Moved");
@@ -128,52 +80,56 @@ namespace RainbowAssets.BehaviourTree
         }
     #endif
 
-        /// <summary>
-        /// Aborts the node, setting its status to failure and marking it as not started.
-        /// </summary>
-        public virtual void Abort()
+        public virtual void Abort(BehaviourTreeController controller)
         {
-            started = false;
-            status = Status.Failure;
+            this.controller = controller;
+            RuntimeState runtimeState = GetRuntimeState(controller);
+            runtimeState.started = false;
+            runtimeState.status = Status.Failure;
         }
 
-        /// <summary>
-        /// Executes the node's logic.
-        /// </summary>
-        /// <returns>The resulting status of the node.</returns>
-        public virtual Status Tick()
+        public virtual Status Tick(BehaviourTreeController controller)
         {
-            if (!started)
+            this.controller = controller;
+            RuntimeState runtimeState = GetRuntimeState(controller);
+
+            if (!runtimeState.started)
             {
                 OnEnter();
-                started = true;
+                runtimeState.started = true;
             }
 
-            status = OnTick();
+            runtimeState.status = OnTick();
 
-            if (status == Status.Success || status == Status.Failure)
+            if (runtimeState.status == Status.Success || runtimeState.status == Status.Failure)
             {
                 OnExit();
-                started = false;
+                runtimeState.started = false;
             }
 
-            return status;
+            return runtimeState.status;
         }
 
-        /// <summary>
-        /// Called when the node is entered.
-        /// </summary>
+        protected RuntimeState GetRuntimeState(BehaviourTreeController controller)
+        {
+            if (runtimeStates == null)
+            {
+                runtimeStates = new();
+            }
+
+            if (!runtimeStates.TryGetValue(controller, out RuntimeState runtimeState))
+            {
+                runtimeState = new RuntimeState();
+                runtimeStates.Add(controller, runtimeState);
+            }
+
+            return runtimeState;
+        }
+
         protected abstract void OnEnter();
 
-        /// <summary>
-        /// Called every tick while the node is running.
-        /// </summary>
-        /// <returns>The status of the node after execution.</returns>
         protected abstract Status OnTick();
 
-        /// <summary>
-        /// Called when the node is exited.
-        /// </summary>
         protected abstract void OnExit();
     }
 }

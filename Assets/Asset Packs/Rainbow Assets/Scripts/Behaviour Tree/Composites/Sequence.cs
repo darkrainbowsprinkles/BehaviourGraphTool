@@ -2,24 +2,17 @@ using System.Linq;
 
 namespace RainbowAssets.BehaviourTree.Composites
 {
-    /// <summary>
-    /// A composite behavior tree node that ticks its children in sequence until one fails or all succeed.
-    /// </summary>
-    public class Sequence : CompositeNode
+public class Sequence : CompositeNode
     {
-        /// <summary>
-        /// Index of the currently active child node.
-        /// </summary>
-        int currentChildIndex = 0;
-
         protected override void OnEnter()
         {
-            currentChildIndex = 0;
+            GetRuntimeState(controller).currentChildIndex = 0;
         }
 
         protected override Status OnTick()
         {
-            Status currentStatus = GetChild(currentChildIndex).Tick();
+            RuntimeState runtimeState = GetRuntimeState(controller);
+            Status currentStatus = GetRuntimeChild(controller, runtimeState.currentChildIndex).Tick(controller);
 
             switch (currentStatus)
             {
@@ -27,14 +20,14 @@ namespace RainbowAssets.BehaviourTree.Composites
                     return Status.Running;
 
                 case Status.Success:
-                    currentChildIndex++;
+                    runtimeState.currentChildIndex++;
                     break;
 
                 case Status.Failure:
                     return Status.Failure;
             }
 
-            if (currentChildIndex >= GetChildren().Count())
+            if (runtimeState.currentChildIndex >= GetRuntimeChildCount(controller))
             {
                 return Status.Success;
             }

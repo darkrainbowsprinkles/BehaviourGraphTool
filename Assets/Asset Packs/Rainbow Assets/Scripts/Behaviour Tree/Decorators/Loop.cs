@@ -1,15 +1,12 @@
 namespace RainbowAssets.BehaviourTree
 {
-    /// <summary>
-    /// A decorator node that continuously executes its child node in a loop.
-    /// </summary>
-    public class Loop : DecoratorNode
+public class Loop : DecoratorNode
     {
         protected override void OnEnter() { }
 
         protected override Status OnTick()
         {
-            GetChild().Tick();
+            GetChild().Tick(controller);
             return Status.Running;
         }
 

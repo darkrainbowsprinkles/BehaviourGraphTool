@@ -7,25 +7,12 @@ using System.Collections.Generic;
 
 namespace RainbowAssets.BehaviourTree.Editor
 {
-    /// <summary>
-    /// The visual representation and interaction handler for behavior trees in the editor.
-    /// </summary>
-    public class BehaviourTreeView : GraphView
+    [UxmlElement("BehaviourTreeView")]
+    public partial class BehaviourTreeView : GraphView
     {
-        /// <summary>
-        /// UXML factory class for creating BehaviorTreeView instances from UI Builder.
-        /// </summary>
-        new class UxmlFactory : UxmlFactory<BehaviourTreeView, UxmlTraits> { }
-
-        /// <summary>
-        /// Reference to the currently displayed Behavior Tree asset.
-        /// </summary>
         BehaviourTree behaviourTree;
-
-        /// <summary>
-        /// Initializes a new instance of the Behavior Tree view.
-        /// Sets up visual styles and interaction manipulators.
-        /// </summary>
+        BehaviourTreeController behaviourTreeController;
+        
         public BehaviourTreeView()
         {
             StyleSheet styleSheet = AssetDatabase.LoadAssetAtPath<StyleSheet>(BehaviourTreeEditor.path + "BehaviourTreeEditor.uss");
@@ -41,13 +28,15 @@ namespace RainbowAssets.BehaviourTree.Editor
             Undo.undoRedoPerformed += OnUndoRedo;
         }
 
-        /// <summary>
-        /// Refreshes the view with a new or updated Behavior Tree.
-        /// </summary>
-        /// <param name="behaviourTree">The Behavior Tree to display.</param>
         public void Refresh(BehaviourTree behaviourTree)
         {
             this.behaviourTree = behaviourTree;
+            behaviourTreeController = null;
+
+            if (behaviourTree != null)
+            {
+                behaviourTree.EnsureNodesRegistered();
+            }
 
             graphViewChanged -= OnGraphViewChanged;
 
@@ -77,23 +66,23 @@ namespace RainbowAssets.BehaviourTree.Editor
             }
         }
 
-        /// <summary>
-        /// Updates the visual status indicators for all nodes.
-        /// </summary>
+        public void Refresh(BehaviourTree behaviourTree, BehaviourTreeController controller)
+        {
+            Refresh(behaviourTree);
+            behaviourTreeController = controller;
+        }
+
         public void DrawStatus()
         {
             foreach (var node in nodes)
             {
                 if (node is NodeView nodeView)
                 {
-                    nodeView.DrawStatus();
+                    nodeView.DrawStatus(behaviourTreeController);
                 }
             }
         }
 
-        /// <summary>
-        /// Gets all ports that are compatible with the given start port.
-        /// </summary>
         public override List<Port> GetCompatiblePorts(Port startPort, NodeAdapter nodeAdapter)
         {
             var compatiblePorts = new List<Port>();
@@ -116,15 +105,12 @@ namespace RainbowAssets.BehaviourTree.Editor
             return compatiblePorts;
         }
 
-        /// <summary>
-        /// Builds the contextual menu for node creation.
-        /// </summary>
         public override void BuildContextualMenu(ContextualMenuPopulateEvent evt)
         {
             if (!Application.isPlaying)
             {
                 base.BuildContextualMenu(evt);
-                
+
                 var nodeTypes = TypeCache.GetTypesDerivedFrom<Node>();
 
                 foreach (var type in nodeTypes)
@@ -146,53 +132,46 @@ namespace RainbowAssets.BehaviourTree.Editor
             }
         }
 
-        /// <summary>
-        /// Gets the NodeView associated with a specific node ID.
-        /// </summary>
         NodeView GetNodeView(string nodeID)
         {
             return GetNodeByGuid(nodeID) as NodeView;
         }
 
-        /// <summary>
-        /// Creates a visual NodeView for a Behavior Tree node.
-        /// </summary>
         void CreateNodeView(Node node)
         {
             NodeView nodeView = new(node);
             AddElement(nodeView);
         }
 
-        /// <summary>
-        /// Creates a new node in the Behavior Tree and its visual representation.
-        /// </summary>
         void CreateNode(Type type, Vector2 position)
         {
             Node newNode = behaviourTree.CreateNode(type, position);
             CreateNodeView(newNode);
         }
 
-        /// <summary>
-        /// Removes a node from both the view and the Behavior Tree.
-        /// </summary>
         void RemoveNode(NodeView nodeView)
         {
             behaviourTree.RemoveNode(nodeView.GetNode());
         }
 
-        /// <summary>
-        /// Creates a visual edge between two nodes.
-        /// </summary>
         void CreateEdge(Node parent, Node child)
         {
             NodeView parentView = GetNodeView(parent.GetUniqueID());
             NodeView childView = GetNodeView(child.GetUniqueID());
-            AddElement(parentView.ConnectTo(childView));
+
+            if (parentView == null || childView == null)
+            {
+                Debug.LogError($"Unable to draw behaviour tree edge: parent '{parent.name}' or child '{child.name}' is missing from the graph.");
+                return;
+            }
+
+            Edge edge = parentView.ConnectTo(childView);
+            if (edge != null)
+            {
+                AddElement(edge);
+            }
         }
 
-        /// <summary>
-        /// Establishes parent-child relationship in the Behavior Tree when an edge is created.
-        /// </summary>
         void AddChild(Edge edge)
         {
             NodeView parentView = edge.output.node as NodeView;
@@ -212,9 +191,6 @@ namespace RainbowAssets.BehaviourTree.Editor
             }
         }
 
-        /// <summary>
-        /// Removes parent-child relationship when an edge is deleted.
-        /// </summary>
         void RemoveChild(Edge edge)
         {
             NodeView parentView = edge.output.node as NodeView;
@@ -234,9 +210,6 @@ namespace RainbowAssets.BehaviourTree.Editor
             }
         }
 
-        /// <summary>
-        /// Handles changes to the graph view (edge creation, element removal, etc.)
-        /// </summary>
         GraphViewChange OnGraphViewChanged(GraphViewChange graphViewChange)
         {
             if (graphViewChange.edgesToCreate != null)
@@ -276,9 +249,6 @@ namespace RainbowAssets.BehaviourTree.Editor
             return graphViewChange;
         }
 
-        /// <summary>
-        /// Handles undo/redo operations by refreshing the view.
-        /// </summary>
         void OnUndoRedo()
         {
             Refresh(behaviourTree);

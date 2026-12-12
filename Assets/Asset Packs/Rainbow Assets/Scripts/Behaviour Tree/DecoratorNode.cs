@@ -4,60 +4,36 @@ using UnityEngine;
 
 namespace RainbowAssets.BehaviourTree
 {
-    /// <summary>
-    /// Abstract base class for all decorator nodes in the behavior tree.
-    /// </summary>
     public abstract class DecoratorNode : Node
     {
-        /// <summary>
-        /// Optional condition that can abort the node's execution.
-        /// </summary>
         [SerializeField] Condition abortCondition;
-
-        /// <summary>
-        /// The child node being decorated (hidden in inspector).
-        /// </summary>
         [HideInInspector, SerializeField] Node child;
 
-        public override Node Clone()
-        {
-            DecoratorNode clone = Instantiate(this);
-            clone.child = child.Clone();
-            return clone;
-        }
-
-        /// <summary>
-        /// Gets the child node being decorated.
-        /// </summary>
-        /// <returns>The child node.</returns>
         public Node GetChild()
         {
             return child;
         }
 
-        public override void Abort()
+        public override void Abort(BehaviourTreeController controller)
         {
-            child.Abort();
-            base.Abort();
+            child.Abort(controller);
+            base.Abort(controller);
         }
 
-        public override Status Tick()
+        public override Status Tick(BehaviourTreeController controller)
         {
-            if(!abortCondition.IsEmpty() && 
-            abortCondition.Check(controller.GetComponents<IPredicateEvaluator>()))
+            if(!abortCondition.IsEmpty() &&
+            abortCondition.Check(controller.GetPredicateEvaluators()))
             {
-                Abort();
+                Abort(controller);
                 return Status.Failure;
             }
 
-            return base.Tick();
+            return base.Tick(controller);
         }
 
     #if UNITY_EDITOR
-        /// <summary>
-        /// Sets the child node (Editor only).
-        /// </summary>
-        /// <param name="child">The node to set as child.</param>
+
         public void SetChild(Node child)
         {
             Undo.RecordObject(this, "Child Set");
@@ -65,9 +41,6 @@ namespace RainbowAssets.BehaviourTree
             EditorUtility.SetDirty(this);
         }
 
-        /// <summary>
-        /// Removes the current child node (Editor only).
-        /// </summary>
         public void UnsetChild()
         {
             Undo.RecordObject(this, "Child removed");
@@ -76,4 +49,4 @@ namespace RainbowAssets.BehaviourTree
         }
     #endif
     }
-}   
+}

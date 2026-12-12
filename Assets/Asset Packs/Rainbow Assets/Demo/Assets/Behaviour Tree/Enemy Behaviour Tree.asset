@@ -15,7 +15,7 @@ MonoBehaviour:
   priority: 0
   description: Patrol Sequence
   uniqueID: 90675a1b-dc14-46ea-b2d9-2c715981a2ea
-  position: {x: 574, y: 181}
+  position: {x: 574, y: 189}
   abortCondition:
     and: []
   children:
@@ -100,7 +100,7 @@ MonoBehaviour:
   priority: 0
   description: Move to Waypoint
   uniqueID: 941a81ba-6bb4-4e57-b667-3514087a6bf5
-  position: {x: 443, y: 345}
+  position: {x: 450, y: 360.04}
   onEnterActions:
   - action: 2
     parameters: []

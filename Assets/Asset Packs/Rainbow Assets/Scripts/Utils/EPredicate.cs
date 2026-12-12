@@ -1,12 +1,8 @@
 namespace RainbowAssets.Utils
 {
-    /// <summary>
-    /// Enum that define specific predicates to represent different condition checks.
-    /// </summary>
     public enum EPredicate
     {
-        // Following predicates are used for Demo purposes, remove them if desired
-        KeyCodePressed,
+        InputActionPressed,
         AnimationOver,
         AtWaypoint,
         CanPatrol,
@@ -14,6 +10,7 @@ namespace RainbowAssets.Utils
         DieEvent,
         PlayerInChaseRange,
         PlayerInAttackRange,
-        SuspicionFinished
+        SuspicionFinished,
+        TestSliderAndEnum
     }
 }
